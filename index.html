@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Bird</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #70c5ce;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            margin-top: 20px;
+        }
+
+        canvas {
+            background-color: #70c5ce;
+            display: block;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 30px;
+            color: red;
+        }
+
+        .score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 20px;
+            color: white;
+        }
+
+        #code {
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            color: white;
+            font-size: 20px;
+        }
+
+        #restart-btn {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            font-size: 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 30px;
+            color: white;
+        }
+
+        /* Panel código */
+        #secret-panel {
+            margin-top: 20px;
+            text-align: center;
+            color: white;
+        }
+
+        /* Modal */
+        #secret-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* ----- CONTROLES PARA MÓVIL ----- */
+        .mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            text-align: center;
+            z-index: 999;
+        }
+
+        .mobile-btn {
+            padding: 15px 25px;
+            font-size: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            border: none;
+            border-radius: 10px;
+            margin: 10px;
+            cursor: pointer;
+        }
+
+        #tap-area {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 500;
+            display: none;
+            /* se activa solo en móvil */
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- JUEGO -->
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="start-screen">Press Space to Start</div>
+        <div id="game-over" class="game-over" style="display: none;">Game Over</div>
+        <button id="restart-btn" style="display: none;">Reiniciar</button>
+        <div id="score" class="score">Puntaje: 0</div>
+
+        <!-- CÓDIGO EN PANTALLA -->
+        <div id="code">Código: 0000</div>
+    </div>
+
+    <!-- PANEL PARA INGRESAR CÓDIGO -->
+    <div id="secret-panel">
+        <h2>Ingresar Código Secreto</h2>
+        <input id="code1" maxlength="1" style="width: 30px; text-align:center;">
+        <input id="code2" maxlength="1" style="width: 30px; text-align:center;">
+        <input id="code3" maxlength="1" style="width: 30px; text-align:center;">
+        <input id="code4" maxlength="1" style="width: 30px; text-align:center;">
+        <br><br>
+        <button id="btn-validate" style="
+      padding: 7px 15px;
+      background: #4CAF50;
+      border: none;
+      color: white;
+      cursor: pointer;
+    ">Aceptar</button>
+
+        <p id="code-error" style="color: red; display: none; margin-top:10px;">
+            Código incorrecto
+        </p>
+    </div>
+
+    <!-- MODAL -->
+    <div id="secret-modal">
+        <div style="
+      background: white;
+      padding: 20px;
+      width: 300px;
+      border-radius: 10px;
+      text-align: center;
+    ">
+            <h2 id="modal-title">🎉 ¡Felicitaciones por tu finalizar el año! 🎉</h2>
+            <img src="img/pato.jpg" style="width: 250px; border-radius: 10px;">
+            <p id="modal-text">
+                Has terminado este primer capítulo de tu carrera con dedicación, esfuerzo y unas notas que reflejan todo
+                lo que eres capaz de lograr. Este es solo el comienzo de un camino lleno de aprendizaje, desafíos y
+                grandes triunfos.
+
+                Sigue creyendo en ti, sigue avanzando y sigue brillando como hasta ahora.
+            </p>
+
+            <button id="modal-close" style="
+        margin-top: 10px;
+        padding: 7px 15px;
+        background: #333;
+        color: white;
+        border: none;
+        cursor: pointer;
+      ">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- ÁREA TÁCTIL PARA SALTAR -->
+    <div id="tap-area"></div>
+
+    <!-- BOTONES MÓVILES -->
+    <div class="mobile-controls" id="mobile-controls">
+        <button class="mobile-btn" id="btn-jump">Saltar</button>
+        <button class="mobile-btn" id="btn-invincible">Invencible</button>
+    </div>
+
+
+    <script>
+        /* ------------------------------
+           VARIABLES DEL JUEGO
+        ------------------------------*/
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const restartBtn = document.getElementById('restart-btn');
+        const gameOverText = document.getElementById('game-over');
+        const scoreDisplay = document.getElementById('score');
+        const startScreen = document.getElementById('start-screen');
+        const codeDisplay = document.getElementById('code');
+
+        canvas.width = 320;
+        canvas.height = 480;
+
+        let gravity = 0.12;
+        let jumpStrength = -5.8;
+
+        let birdY = canvas.height / 2;
+        let birdVelocity = 0;
+        let birdWidth = 20;
+        let birdHeight = 20;
+        let birdX = 50;
+
+        let pipes = [];
+        const pipeWidth = 40;
+        const pipeGap = 170;
+        let pipeInterval = 100;
+
+        let frameCount = 0;
+        let score = 0;
+
+        let gameOver = false;
+        let gameStarted = false;
+
+        let invincible = false;
+
+        /* ------------------------------
+           CÓDIGO SECRETO EN PANTALLA
+        ------------------------------*/
+
+        const secretCode = ['0', '3', '0', '4'];
+        let currentCode = ['0', '0', '0', '0'];
+        let codeIndex = 0;
+
+        function updateCode() {
+            if (score % 5 === 0 && score > 0 && codeIndex < secretCode.length) {
+                currentCode[codeIndex] = secretCode[codeIndex];
+                codeIndex++;
+                codeDisplay.textContent = `Código: ${currentCode.join('')}`;
+
+                if (codeIndex === 4) {
+                    codeDisplay.textContent = `¡Código Secreto: ${currentCode.join('')}!`;
+                }
+            }
+        }
+
+        /* ------------------------------
+             FUNCIONES DEL JUEGO
+        ------------------------------*/
+
+        function jump() { birdVelocity = jumpStrength; }
+
+        function createPipe() {
+            const pipeHeight = Math.floor(Math.random() * (canvas.height - pipeGap - 50)) + 20;
+            pipes.push({ x: canvas.width, y: pipeHeight });
+        }
+
+        function movePipes() {
+            pipes.forEach((pipe, index) => {
+                pipe.x -= 2;
+
+                if (!invincible) {
+                    if (
+                        birdX + birdWidth > pipe.x &&
+                        birdX < pipe.x + pipeWidth &&
+                        (birdY < pipe.y || birdY + birdHeight > pipe.y + pipeGap)
+                    ) { gameOver = true; }
+                }
+
+                if (pipe.x + pipeWidth < birdX && !pipe.passed) {
+                    pipe.passed = true;
+                    score++;
+                    updateCode();
+                }
+
+                if (pipe.x + pipeWidth <= 0) pipes.splice(index, 1);
+            });
+        }
+
+        function updateGame() {
+            if (gameOver) {
+                gameOverText.style.display = "block";
+                restartBtn.style.display = "block";
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            birdVelocity += gravity;
+            birdY += birdVelocity;
+
+            ctx.fillStyle = invincible ? "red" : "yellow";
+            ctx.fillRect(birdX, birdY, birdWidth, birdHeight);
+
+            pipes.forEach(pipe => {
+                ctx.fillStyle = "green";
+                ctx.fillRect(pipe.x, 0, pipeWidth, pipe.y);
+                ctx.fillRect(pipe.x, pipe.y + pipeGap, pipeWidth, canvas.height);
+            });
+
+            if (birdY + birdHeight > canvas.height || birdY < 0)
+                if (!invincible) gameOver = true;
+
+            frameCount++;
+            if (frameCount % pipeInterval === 0) createPipe();
+
+            movePipes();
+            scoreDisplay.textContent = `Puntaje: ${score}`;
+
+            requestAnimationFrame(updateGame);
+        }
+
+        function restartGame() {
+            birdY = canvas.height / 2;
+            birdVelocity = 0;
+            pipes = [];
+            frameCount = 0;
+            score = 0;
+            gameOver = false;
+            gameStarted = false;
+            invincible = false;
+
+            currentCode = ['0', '0', '0', '0'];
+            codeIndex = 0;
+            codeDisplay.textContent = "Código: 0000";
+
+            gameOverText.style.display = "none";
+            restartBtn.style.display = "none";
+            startScreen.style.display = "block";
+            scoreDisplay.textContent = "Puntaje: 0";
+        }
+
+        function startGame() {
+            gameStarted = true;
+            startScreen.style.display = "none";
+            updateGame();
+        }
+
+        /* ------------------------------
+                CONTROLES
+        ------------------------------*/
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ' && !gameStarted) startGame();
+            else if (e.key === ' ' && gameStarted) jump();
+
+            if (e.key.toLowerCase() === "r")
+                invincible = !invincible;
+        });
+
+        restartBtn.addEventListener('click', restartGame);
+        restartGame();
+
+        /* ------------------------------
+             VALIDACIÓN DEL CÓDIGO
+        ------------------------------*/
+
+        const realSecretCode = ["0", "3", "0", "4"];
+        const btnValidate = document.getElementById("btn-validate");
+        const codeError = document.getElementById("code-error");
+        const modal = document.getElementById("secret-modal");
+        const modalClose = document.getElementById("modal-close");
+
+        btnValidate.addEventListener("click", () => {
+            let inputCode = [
+                document.getElementById("code1").value,
+                document.getElementById("code2").value,
+                document.getElementById("code3").value,
+                document.getElementById("code4").value
+            ];
+
+            if (JSON.stringify(inputCode) === JSON.stringify(realSecretCode)) {
+                codeError.style.display = "none";
+                modal.style.display = "flex";
+            } else {
+                codeError.style.display = "block";
+            }
+        });
+
+        modalClose.addEventListener("click", () => {
+            modal.style.display = "none";
+        });
+        /* ===============================
+             ADAPTACIÓN MÓVIL
+           =============================== */
+
+        function isMobile() {
+            return /Android|iPhone|iPad|iPod|Opera Mini|IEMobile/i.test(navigator.userAgent);
+        }
+
+        const tapArea = document.getElementById("tap-area");
+        const mobileControls = document.getElementById("mobile-controls");
+        const btnJump = document.getElementById("btn-jump");
+        const btnInv = document.getElementById("btn-invincible");
+
+        if (isMobile()) {
+            console.log("Modo móvil activado");
+
+            tapArea.style.display = "block";
+            mobileControls.style.display = "block";
+
+            canvas.width = 300;
+            canvas.height = 500;
+
+            /* Ajustar tamaño del pájaro para móvil */
+            birdWidth = 25;
+            birdHeight = 25;
+
+            /* Saltar tocando toda la pantalla */
+            tapArea.addEventListener("touchstart", () => {
+                if (!gameStarted) startGame();
+                else jump();
+            });
+
+            /* Botón de salto */
+            btnJump.addEventListener("touchstart", (e) => {
+                e.preventDefault();
+                if (!gameStarted) startGame();
+                jump();
+            });
+
+            /* Botón de invencible */
+            btnInv.addEventListener("touchstart", (e) => {
+                e.preventDefault();
+                invincible = !invincible;
+                btnInv.style.background = invincible ? "rgba(255,0,0,0.6)" : "rgba(255,255,255,0.8)";
+            });
+
+        }
+
+    </script>
+
+</body>
+
+</html>
